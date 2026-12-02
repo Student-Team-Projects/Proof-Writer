@@ -25,15 +25,45 @@ class Session:
         data = resp.json()
         return [m.get("name") for m in data.get("models", []) if "name" in m]
 
+def render_template(template, values, root=True):
+    if isinstance(template, dict):
+        result = {}
+
+        for key, value in template.items():
+            rendered = render_template(value, values, root=False)
+
+            if rendered is None:
+                if root:
+                    continue
+
+                return None
+
+            result[key] = rendered
+
+        return result
+
+    if isinstance(template, list):
+        result = []
+
+        for item in template:
+            rendered = render_template(item, values, root=False)
+
+            if rendered is None:
+                return None
+
+            result.append(rendered)
+
+        return result
+
+    if isinstance(template, str) and template.startswith("$"):
+        return values.get(template)
+
+    return template
 class Model:
-    def __init__(self, model_name, session, json_model = "model", json_prompt = "prompt", json_stream = "stream", json_thinking = "thinking", json_format = "format", endpoint = "/api/generate", response_path=("response",)):
+    def __init__(self, model_name, session, request_template = {"model": "gemma", "prompt": "Hello", "stream": False, "thinking": "$thinking$", "format": "$schema"}, endpoint = "/api/generate", response_path=("response",)):
         self.model_name = model_name
         self.session = session
-        self.json_model = json_model
-        self.json_prompt = json_prompt
-        self.json_stream = json_stream
-        self.json_thinking = json_thinking
-        self.json_format = json_format
+        self.request_template = request_template
         self.endpoint = endpoint
         self.response_path = response_path
 
@@ -42,6 +72,17 @@ class Model:
             data = data[key]
 
         return data
+    def build_body(self, prompt, thinking, schema):
+        values = {
+            "$model": self.model_name,
+            "$prompt": prompt,
+            "$thinking": thinking,
+        }
+
+        if schema is not None:
+            values["$schema"] = schema
+
+        return render_template(self.request_template, values)
     def ask(self, prompt, thinking = True, timeout = 60, schema = None):
         """
         Sends prompt to the model and waits for the response.
@@ -49,14 +90,7 @@ class Model:
         response to valid JSON matching it.
         """
         url = self.session.host.rstrip("/") + self.endpoint
-        body = {
-            self.json_model: self.model_name,
-            self.json_prompt: prompt,
-            self.json_stream: False,
-            self.json_thinking: thinking
-        }
-        if schema is not None:
-            body[self.json_format] = schema
+        body = self.build_body(prompt, thinking, schema)
         resp = requests.post(url, json=body, timeout=timeout)
         resp.raise_for_status()
         data = resp.json()
