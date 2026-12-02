@@ -74,12 +74,22 @@ def render_template(template, values, root=True):
 
     return template
 class Model:
-    def __init__(self, model_name, session, request_template = {"model": "gemma", "prompt": "Hello", "stream": False, "thinking": "$thinking$", "format": "$schema"}, endpoint = "/api/generate", response_path=("response",)):
+    def __init__(self, model_name, session, request_template = None, endpoint = "/api/generate", response_path=("response",)):
         self.model_name = model_name
         self.session = session
-        self.request_template = request_template
         self.endpoint = endpoint
         self.response_path = response_path
+
+        if request_template is None:
+            request_template = {
+                "model": "$model",
+                "prompt": "$prompt",
+                "stream": False,
+                "think": "$thinking",
+                "format": "$schema"
+            }
+
+        self.request_template = request_template
 
     def extract_response(self, data):
         for key in self.response_path:
@@ -105,7 +115,7 @@ class Model:
         """
         url = self.session.host.rstrip("/") + self.endpoint
         body = self.build_body(prompt, thinking, schema)
-        resp = requests.post(url, json=body, timeout=timeout)
+        resp = requests.post(url, json=body, headers=self.session.headers, timeout=timeout)
         resp.raise_for_status()
         data = resp.json()
 
