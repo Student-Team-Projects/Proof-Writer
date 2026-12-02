@@ -9,16 +9,6 @@ import uuid
 # Anything else (sorryAx, a user-declared `axiom`, ...) means the proof is not trustworthy.
 STANDARD_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 
-def strip_code_fence(text: str) -> str:
-    text = text.strip()
-    # Fenced block: ```lean ... ```  (also ```lean4, ```Lean, or a bare ```)
-    m = re.search(r"```[\w+-]*[ \t]*\n(.*?)```", text, re.DOTALL)
-    if m:
-        return m.group(1).strip()
-    # Opening fence but no closing one (e.g. truncated model output)
-    text = re.sub(r"^```[\w+-]*[ \t]*\n", "", text)
-    return text.strip()
-
 class LeanAgent:
     def __init__(self, project="lean_workspace", timeout=120):
         """
@@ -79,11 +69,22 @@ class LeanAgent:
         pos = msg.get("pos") or {}
         return f"{pos.get('line', '?')}:{pos.get('column', '?')}: {msg.get('data', '').strip()}"
 
+    @staticmethod
+    def _strip_code_fence(text: str) -> str:
+        text = text.strip()
+        # Fenced block: ```lean ... ```  (also ```lean4, ```Lean, or a bare ```)
+        m = re.search(r"```[\w+-]*[ \t]*\n(.*?)```", text, re.DOTALL)
+        if m:
+            return m.group(1).strip()
+        # Opening fence but no closing one (e.g. truncated model output)
+        text = re.sub(r"^```[\w+-]*[ \t]*\n", "", text)
+        return text.strip()
+
     def check(self, proof_string: str, theorem_name: str = None):
         if proof_string == "":
             return {"ok" : False, "errors" : ["no proof was provided"] }
 
-        proof_string = strip_code_fence(proof_string)
+        proof_string = self._strip_code_fence(proof_string)
         source = proof_string
         
         """
