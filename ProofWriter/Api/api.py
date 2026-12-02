@@ -26,9 +26,15 @@ class Session:
         return [m.get("name") for m in data.get("models", []) if "name" in m]
 
 class Model:
-    def __init__(self, model_name, session):
+    def __init__(self, model_name, session, json_model = "model", json_prompt = "prompt", json_stream = "stream", json_thinking = "thinking", json_format = "format", endpoint = "/api/generate"):
         self.model_name = model_name
         self.session = session
+        self.json_model = json_model
+        self.json_prompt = json_prompt
+        self.json_stream = json_stream
+        self.json_thinking = json_thinking
+        self.json_format = json_format
+        self.endpoint = endpoint
 
     def ask(self, prompt, thinking = True, timeout = 60, schema = None):
         """
@@ -36,15 +42,15 @@ class Model:
         If schema (a JSON schema dict) is given, Ollama constrains the
         response to valid JSON matching it.
         """
-        url = self.session.host.rstrip("/") + "/api/generate"
+        url = self.session.host.rstrip("/") + self.endpoint
         body = {
-            "model": self.model_name,
-            "prompt": prompt,
-            "stream": False,
-            "thinking": thinking
+            self.json_model: self.model_name,
+            self.json_prompt: prompt,
+            self.json_stream: False,
+            self.json_thinking: thinking
         }
         if schema is not None:
-            body["format"] = schema
+            body[self.json_format] = schema
         resp = requests.post(url, json=body, timeout=timeout)
         resp.raise_for_status()
         data = resp.json()
