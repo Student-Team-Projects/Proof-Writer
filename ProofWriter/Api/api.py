@@ -26,7 +26,7 @@ class Session:
         return [m.get("name") for m in data.get("models", []) if "name" in m]
 
 class Model:
-    def __init__(self, model_name, session, json_model = "model", json_prompt = "prompt", json_stream = "stream", json_thinking = "thinking", json_format = "format", endpoint = "/api/generate"):
+    def __init__(self, model_name, session, json_model = "model", json_prompt = "prompt", json_stream = "stream", json_thinking = "thinking", json_format = "format", endpoint = "/api/generate", response_path=("response",)):
         self.model_name = model_name
         self.session = session
         self.json_model = json_model
@@ -35,7 +35,13 @@ class Model:
         self.json_thinking = json_thinking
         self.json_format = json_format
         self.endpoint = endpoint
+        self.response_path = response_path
 
+    def extract_response(self, data):
+        for key in self.response_path:
+            data = data[key]
+
+        return data
     def ask(self, prompt, thinking = True, timeout = 60, schema = None):
         """
         Sends prompt to the model and waits for the response.
@@ -55,7 +61,7 @@ class Model:
         resp.raise_for_status()
         data = resp.json()
 
-        return data.get("response", "")
+        return self.extract_response(data)
     
     def getSession(self):
         return self.session
