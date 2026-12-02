@@ -4,13 +4,15 @@ import re
 import signal
 import subprocess
 import uuid
+import logging
 
 # Axioms every normal (classical) Lean/Mathlib proof is allowed to depend on.
 # Anything else (sorryAx, a user-declared `axiom`, ...) means the proof is not trustworthy.
 STANDARD_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
+DEFAULT_WORKSPACE_PATH = "lean_workspace"
 
 class LeanAgent:
-    def __init__(self, workspace="lean_workspace", timeout=120):
+    def __init__(self, workspace=DEFAULT_WORKSPACE_PATH, timeout=120):
         """
         `workspace` is a persistent Lake project (created once with `lake new <name> math`),
         NOT a throwaway workspace: it holds the Mathlib dependency, which is huge,
@@ -20,15 +22,7 @@ class LeanAgent:
         self.workspace = os.path.join(self.CURRENT_DIR, workspace)
         self.scratch = os.path.join(self.workspace, "scratch")
         self.timeout = timeout
-        has_lakefile = any(
-            os.path.exists(os.path.join(self.workspace, f))
-            for f in ("lakefile.toml", "lakefile.lean")
-        )
-        if not has_lakefile:
-            raise FileNotFoundError(
-                f"No Lake project found in {self.workspace}. "
-                f"Create it with: lake new {os.path.basename(self.workspace)} math"
-            )
+        self._check_and_create_workspace(self.workspace)
         os.makedirs(self.scratch, exist_ok=True)
 
     def _run_lean(self, path):
@@ -49,6 +43,39 @@ class LeanAgent:
             proc.communicate()
             return None, "", f"Timed out after {self.timeout}s"
         return proc.returncode, out, err
+
+    @staticmethod
+    def _check_and_create_workspace(workspace):
+        logging.debug(f"Checking if workspace at {workspace} exists")
+        if os.path.exists(workspace):
+            has_lakefile = any(
+                os.path.exists(os.path.join(workspace, f))
+                for f in ("lakefile.toml", "lakefile.lean")
+            )
+            if not has_lakefile:
+                raise FileExistsError(
+                    f"Directory {workspace} already exists and it is not a Lean project."
+                )
+        else:
+            logging.debug(f"Creating workspace at {workspace}")
+            os.makedirs(workspace)
+
+            proc = subprocess.Popen(
+                ["lake", "init", ".", "math"],
+                cwd=workspace,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            out, err = proc.communicate()
+            if proc.returncode != 0:
+                logging.debug(f"lake failed with message:\n\t{err}")
+                raise Exception(
+                    f"Failed to create workspace at {workspace}."
+                    f"lake exited with error code {proc.returncode}."
+                )
+
+
 
     @staticmethod
     def _parse(stdout):
