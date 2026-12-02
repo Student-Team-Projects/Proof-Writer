@@ -10,24 +10,24 @@ import uuid
 STANDARD_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 
 class LeanAgent:
-    def __init__(self, project="lean_workspace", timeout=120):
+    def __init__(self, workspace="lean_workspace", timeout=120):
         """
-        `project` is a persistent Lake project (created once with `lake new <name> math`),
+        `workspace` is a persistent Lake project (created once with `lake new <name> math`),
         NOT a throwaway workspace: it holds the Mathlib dependency, which is huge,
         so we must not delete it between checks.
         """
         self.CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
-        self.project = os.path.join(self.CURRENT_DIR, project)
-        self.scratch = os.path.join(self.project, "scratch")
+        self.workspace = os.path.join(self.CURRENT_DIR, workspace)
+        self.scratch = os.path.join(self.workspace, "scratch")
         self.timeout = timeout
         has_lakefile = any(
-            os.path.exists(os.path.join(self.project, f))
+            os.path.exists(os.path.join(self.workspace, f))
             for f in ("lakefile.toml", "lakefile.lean")
         )
         if not has_lakefile:
             raise FileNotFoundError(
-                f"No Lake project found in {self.project}. "
-                f"Create it with: lake new {os.path.basename(self.project)} math"
+                f"No Lake project found in {self.workspace}. "
+                f"Create it with: lake new {os.path.basename(self.workspace)} math"
             )
         os.makedirs(self.scratch, exist_ok=True)
 
@@ -36,7 +36,7 @@ class LeanAgent:
         # (POSIX only; fine on Linux/macOS)
         proc = subprocess.Popen(
             ["lake", "env", "lean", "--json", path],
-            cwd=self.project,
+            cwd=self.workspace,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
