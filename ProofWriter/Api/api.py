@@ -12,18 +12,32 @@ def createModel(model_name, session):
     return Model(model_name, session)
 
 class Session:
-    def __init__(self, host = "http://127.0.0.1:11434"):
+    def __init__(self, host="http://127.0.0.1:11434", models_endpoint="/api/tags", models_path=("models",), model_name_key="name", headers=None):
         self.host = host
-    
+        self.models_endpoint = models_endpoint
+        self.models_path = models_path
+        self.model_name_key = model_name_key
+        self.headers = headers or {}
+
     def list_models(self):
         """
         Prints the available model names.
         """
-        url = self.host.rstrip("/") + "/api/tags"
-        resp = requests.get(url, timeout=10)
+        url = self.host.rstrip("/") + self.models_endpoint
+
+        resp = requests.get(
+            url,
+            headers=self.headers,
+            timeout=10
+        )
+
         resp.raise_for_status()
         data = resp.json()
-        return [m.get("name") for m in data.get("models", []) if "name" in m]
+
+        for key in self.models_path:
+            data = data[key]
+
+        return [m[self.model_name_key] for m in data]
 
 def render_template(template, values, root=True):
     if isinstance(template, dict):
