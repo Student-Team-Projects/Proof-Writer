@@ -34,7 +34,6 @@ class LeanAgent:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
-            start_new_session=True,
         )
         try:
             out, err = proc.communicate(timeout=self.timeout)
