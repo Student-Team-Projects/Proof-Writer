@@ -5,11 +5,11 @@ import requests
 
 import logging
 
-def createModel(model_name, session):
+def createModel(model_name, session, **kwargs):
     """
     Create model associated with a session.
     """
-    return Model(model_name, session)
+    return Model(model_name, session, **kwargs)
 
 class Session:
     def __init__(self, host="http://127.0.0.1:11434", models_endpoint="/api/tags", models_path=("models",), model_name_key="name", headers=None):
